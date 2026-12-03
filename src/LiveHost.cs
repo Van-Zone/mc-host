@@ -41,8 +41,10 @@ namespace ApiTableGen
             [MarshalAs(UnmanagedType.LPStr)] string fromCard, [MarshalAs(UnmanagedType.LPStr)] string chatToken,
             [MarshalAs(UnmanagedType.LPStr)] string msg);
 
-        private static string sBotQQ = "3628256090";
-        private static string sBotNick = "溯光";
+        // 机器人号和昵称不设默认值：宿主是通用工具，写死任何号码都会把别人的账号
+        // 当成默认身份，调用方必须自己给。
+        private static string sBotQQ = "";
+        private static string sBotNick = "";
         private static readonly List<IntPtr> sKeep = new List<IntPtr>();
         // 设置模式：插件窗口起来后可能顺手发上线提醒/定时消息。
         // 这个开关把「发送」类 API 全部哑掉——照常返回成功，但不往 stdout 写 send_*，
@@ -127,7 +129,15 @@ namespace ApiTableGen
                 else if (args[i] == "--nick" && i + 1 < args.Length) sBotNick = args[i + 1];
                 else if (args[i] == "--setting") setting = true;
             }
-            if (plugin == null) { Console.Error.WriteLine("用法: LiveHost.exe --plugin <dll> [--qq 机器人QQ] [--setting]"); Environment.ExitCode = 2; return; }
+            if (plugin == null) { Console.Error.WriteLine("用法: LiveHost.exe --plugin <dll> --qq <机器人QQ> [--nick 昵称] [--setting]"); Environment.ExitCode = 2; return; }
+            // 事件里的 thisQQ 全靠这个号，缺了会让插件把消息算到号 0 上
+            long selfQQ;
+            if (sBotQQ.Length == 0 || !long.TryParse(sBotQQ, out selfQQ))
+            {
+                Console.Error.WriteLine("--qq 必填，且必须是纯数字的机器人号");
+                Environment.ExitCode = 2;
+                return;
+            }
 
             Dictionary<string, Delegate> table = ApiTable.Build();
             FnStr0 botQQ = A_GetBotQQ, botNick = A_GetBotNick;
@@ -241,8 +251,8 @@ namespace ApiTableGen
                 seq++;
                 if (rnd == 0) rnd = seq;
                 int ret;
-                if (line.Contains("\"private\"")) ret = f == null ? -1 : f(long.Parse(sBotQQ), usr, 0L, Now(), seq, 166, 0, 0, (int)seq, nick2 == "" ? "用户" : nick2, "", msg);
-                else ret = g == null ? -1 : g(long.Parse(sBotQQ), grp, usr, rnd, Now(), (int)seq, 0, nick2 == "" ? "用户" : nick2, "", "群" + grp, msg);
+                if (line.Contains("\"private\"")) ret = f == null ? -1 : f(selfQQ, usr, 0L, Now(), seq, 166, 0, 0, (int)seq, nick2 == "" ? "用户" : nick2, "", msg);
+                else ret = g == null ? -1 : g(selfQQ, grp, usr, rnd, Now(), (int)seq, 0, nick2 == "" ? "用户" : nick2, "", "群" + grp, msg);
                 Emit("{\"type\":\"processed\",\"ret\":" + ret + "}");
             }
 

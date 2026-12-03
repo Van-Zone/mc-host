@@ -13,6 +13,14 @@ C# / .NET Framework 4 编出来的 32 位单文件程序，不依赖任何机器
 
 插件跑在独立进程里：它崩了、卡死、或者 64 位主程序装不下 32 位 DLL，都只死这一个进程，调用方照常。
 
+## 参数
+
+```
+LiveHost.exe --plugin <dll> --qq <机器人QQ> [--nick 昵称] [--setting]
+```
+
+`--plugin` 和 `--qq` 必填。宿主不内置任何机器人号：事件里的 thisQQ、`取框架QQ` 的返回值、插件判断收件人的依据都来自 `--qq`，缺了会直接以退出码 2 退出，而不是拿一个默认号顶上去。`--nick` 可选，对应 `取账号昵称`，不传时返回空串。
+
 ## 目录
 
 ```
@@ -28,9 +36,19 @@ build.ps1            编译出 build/LiveHost.exe
 
 ## 已实现的 API
 
-`OutputLog`、`SendPrivateMsg`、`SendGroupMsg`、`SendChannelMsg`、`SendConsultMsg`、`AddGroup`、`WithdrawFriendMsg`、`WithdrawGroupMsg`、`ForwardMsg`、`ShareMusic`、`UploadImage`、`UploadChannelImage`、`GetGroupMemberList`、`GetGroupAdmin`、`GetAudioDownAddr`、`GetGroupFileAddr`、`GetGroupVideoAddr`、`GetRobotQQNick`、`Audio2TXT`、`SecretApi`。
+插件按中文函数名取地址。下面这些有真实实现，会真的把消息写进 stdout：
 
-插件调用表里没有的 API 时拿不到函数指针，会自己走失败分支，不影响其他功能。要补能力就在 `ApiTable.g.cs` 加委托、在 `LiveHost.cs` 的表项装配里挂上去。
+| 函数名 | 行为 |
+| --- | --- |
+| `输出日志` | 回一行 `log` |
+| `发送好友消息` / `发送好友消息_纯文本` | 回 `send_private` |
+| `发送群消息` / `发送群消息_纯文本` | 回 `send_group` |
+| `发送群临时消息` | 回 `send_temp` |
+| `取框架QQ` | 返回 `--qq` 的值 |
+| `取账号昵称` | 返回 `--nick`，未传则为空串 |
+| `取昵称` / `取群名称` | 按号码拼一个占位名 |
+
+其余名字在表里都是占位实现：被调用时往 stderr 打一行 `API>> <名字>`，然后返回该签名的失败值。占位不是漏做——插件取到地址就走了自己的失败分支，不会因为某个 API 缺失卡住 `Init`。要补能力就在 `ApiTable.g.cs` 加委托、在 `LiveHost.cs` 的表项装配里换成实现，两处都要改。
 
 ## 编译
 
