@@ -1,15 +1,15 @@
 // 自测：不启动框架，直接把「框架事件」喂给桥，检查编码与链路是否打通。
 //
-// 用法： cd user2 && node .mcif/selftest.mjs
+// 用法：把 build\LiveHost.exe 和要测的 DLL（放 plugins\）摆在本目录，再 node selftest.mjs
 //
 // 只验证传输链路：宿主能起、数字编码稳定、事件能进 DLL、回调能回灌。
 // 插件是否已授权属于插件自己的许可问题（未授权时它只会回授权提示，不影响本测试）。
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { McifHost } from "./src/mcifClient.js";
+import { McHost } from "./src/mcClient.js";
 
-const HOME = path.dirname(fileURLToPath(import.meta.url)); // user2/.mcif
+const HOME = path.dirname(fileURLToPath(import.meta.url)); // 本仓库根目录
 const BOT = "selftest";
 const DIR = path.join(HOME, "selftest"); // 自测单独一间，不碰正式数据
 const DLL = path.join(HOME, "plugins", "溯光.dll");
@@ -18,7 +18,7 @@ fs.rmSync(DIR, { recursive: true, force: true });
 fs.mkdirSync(DIR, { recursive: true });
 
 const got = [];
-const host = new McifHost({
+const host = new McHost({
     botId: BOT,
     // 既不给 selfId 也不给 qq：验证兜底路径不会崩
     dll: DLL,

@@ -1,5 +1,5 @@
-// mcifClient.js —— 萌尘插件（mcif DLL）宿主客户端
-// 职责：把「框架的通用事件」翻译成 mcif 的 QQ 语义，把 mcif 的回调翻译回「框架的发送目标」。
+// mcClient.js —— 萌尘插件（mc DLL）宿主客户端
+// 职责：把「框架的通用事件」翻译成 mc 的 QQ 语义，把 mc 的回调翻译回「框架的发送目标」。
 // 不含任何 VanBot 内核依赖，可单独测试；DLL 始终运行在独立 32 位进程里（LiveHost.exe），
 // 进程挂了不影响框架，重启也只影响这一个 bot。
 
@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 // ─── ID 映射 ────────────────────────────────────────────────────────────
-// mcif 侧一切 ID 都是 64 位整数；框架侧是字符串（雪花 / oc_xxx / 负数群号）。
+// mc 侧一切 ID 都是 64 位整数；框架侧是字符串（雪花 / oc_xxx / 负数群号）。
 // 规则：纯数字 ID 原样透传；非纯数字（wxid、十六进制串等）才哈希成数字，并落盘反查表还原。
 const FNV_OFFSET = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
@@ -36,7 +36,7 @@ function emptySection() {
 }
 
 // 同一个 idmap.json 由所有账号共享：按 AIQQ 分组，内存里也共享同一份 sections，
-// 避免每个 McifHost 各自读一份、保存时互相覆盖。文件里不写 botId，降低被误改/篡改风险。
+// 避免每个 McHost 各自读一份、保存时互相覆盖。文件里不写 botId，降低被误改/篡改风险。
 const SHARED_STORES = new Map();
 
 function getStore(file) {
@@ -65,22 +65,22 @@ function loadStore(store) {
     }
     const raw = JSON.parse(fs.readFileSync(store.file, "utf8"));
     if (!raw || typeof raw.bots !== "object" || Array.isArray(raw.bots)) {
-        throw new Error("[mcif] idmap.json 格式错误：顶层必须是 { bots: { <AIQQ>: { ...映射 } } }");
+        throw new Error("[mc] idmap.json 格式错误：顶层必须是 { bots: { <AIQQ>: { ...映射 } } }");
     }
     for (const [aiqq, entries] of Object.entries(raw.bots)) {
         if (!/^-?\d+$/.test(aiqq)) {
             throw new Error(
-                `[mcif] idmap.json 格式错误：bots 的键必须是 AIQQ，现在是 "${aiqq}"；旧格式不再兼容`,
+                `[mc] idmap.json 格式错误：bots 的键必须是 AIQQ，现在是 "${aiqq}"；旧格式不再兼容`,
             );
         }
         if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
-            throw new Error(`[mcif] idmap.json 格式错误：bots["${aiqq}"] 必须是号码映射表`);
+            throw new Error(`[mc] idmap.json 格式错误：bots["${aiqq}"] 必须是号码映射表`);
         }
         // 旧格式 bots[botId] = { aiqq, entries } 不再迁移，直接报错
         if (Object.prototype.hasOwnProperty.call(entries, "aiqq") ||
             Object.prototype.hasOwnProperty.call(entries, "entries")) {
             throw new Error(
-                `[mcif] idmap.json 是旧格式（bots["${aiqq}"] 里还有 aiqq/entries），请删除后重新生成`,
+                `[mc] idmap.json 是旧格式（bots["${aiqq}"] 里还有 aiqq/entries），请删除后重新生成`,
             );
         }
         const section = emptySection();
@@ -112,7 +112,7 @@ function saveStore(store) {
         fs.mkdirSync(path.dirname(store.file), { recursive: true });
         fs.writeFileSync(store.file, JSON.stringify({ bots }, null, 2));
     } catch (e) {
-        console.error("[mcif] 映射表写入失败:", e?.message ?? e);
+        console.error("[mc] 映射表写入失败:", e?.message ?? e);
     }
 }
 
@@ -176,7 +176,7 @@ export class IdMap {
 }
 
 // ─── 文本编解码 ─────────────────────────────────────────────────────────
-// 框架消息段 → mcif 能看懂的 QQ 文本（CQ 码形式，绝大多数萌尘插件都按这个形态做判断）
+// 框架消息段 → mc 能看懂的 QQ 文本（CQ 码形式，绝大多数萌尘插件都按这个形态做判断）
 export function segmentsToText(segs, idmap) {
     if (typeof segs === "string") return segs;
     const list = Array.isArray(segs) ? segs : [];
@@ -214,7 +214,7 @@ export function segmentsToText(segs, idmap) {
     return out.trim() ? out : out;
 }
 
-// mcif 返回的文本 → 框架消息段（只还原最常见的三种；其余原样当文本，交给内核能力降级）
+// mc 返回的文本 → 框架消息段（只还原最常见的三种；其余原样当文本，交给内核能力降级）
 export function textToSegments(text, idmap) {
     const s = String(text ?? "");
     const segs = [];
@@ -391,7 +391,7 @@ function readPluginIni(runtimeDir) {
     return out;
 }
 
-export class McifHost {
+export class McHost {
     constructor(opts) {
         this.botId = opts.botId;
         this.qq = String(opts.qq ?? "");
@@ -537,7 +537,7 @@ export class McifHost {
         });
 
         await new Promise((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error(`[mcif] ${this.botId} 宿主 15s 未就绪`)), 15000);
+            const timer = setTimeout(() => reject(new Error(`[mc] ${this.botId} 宿主 15s 未就绪`)), 15000);
             this._onReady = () => {
                 clearTimeout(timer);
                 resolve();
@@ -579,7 +579,7 @@ export class McifHost {
     push(kind, payload) {
         if (!this.proc || this.proc.killed) return Promise.resolve();
         const line = JSON.stringify({ cmd: kind, ...payload });
-        if (process.env.MCIF_DEBUG) console.log("  [in]", line);
+        if (process.env.MC_DEBUG) console.log("  [in]", line);
         this.chain = this.chain.then(
             () =>
                 new Promise((resolve) => {

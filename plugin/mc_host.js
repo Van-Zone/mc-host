@@ -1,5 +1,5 @@
 //
-// mc_host —— 把萌尘（mcif）插件 DLL 接到 VanBot.Core 的插件桥
+// mc_host —— 把萌尘（mc）插件 DLL 接到 VanBot.Core 的插件桥
 //
 // 隔离模型：
 //   框架(本插件)  ──stdio JSON──▶  LiveHost.exe(32位独立进程)  ──▶  目标 .dll
@@ -24,13 +24,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "url";
 import { definePlugin } from "../../src/core/pluginContext.js";
-import { McifHost, segmentsToText, textToSegments } from "./mc_host/mcifClient.js";
+import { McHost, segmentsToText, textToSegments } from "./mc_host/mcClient.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)); // app/plugin/ts
 const APP_ROOT = path.resolve(HERE, "..", ".."); // 框架根 app
 const FW_ROOT = APP_ROOT; // 框架目录
-const MCIF_HOME = path.join(APP_ROOT, "bridge", "mc"); // mc 宿主目录
-const MCIF_DATA = APP_ROOT; // 插件数据直接放 app 根目录
+const MC_HOME = path.join(APP_ROOT, "bridge", "mc"); // mc 宿主目录
+const MC_DATA = APP_ROOT; // 插件数据直接放 app 根目录
 const DLL_DIR = path.join(APP_ROOT, "plugin", "mc");
 
 function readFrameworkBots() {
@@ -83,11 +83,11 @@ function buildEntries() {
                 botId,
                 dll: p.dll,
                 plugin: p.name,
-                masterExe: path.join(MCIF_HOME, "LiveHost.exe"),
-                runtimeRoot: MCIF_DATA,
+                masterExe: path.join(MC_HOME, "LiveHost.exe"),
+                runtimeRoot: MC_DATA,
                 // 数据目录统一就是 app/ 本身：所有 DLL 的 插件数据/、溯光词库/ 都直接放在 app 根下，
                 // 不按插件名再套一层文件夹。app/LiveHost.exe 是指向 bridge/mc 母版的硬链接。
-                runtimeDir: MCIF_DATA,
+                runtimeDir: MC_DATA,
                 key: `${botId}#${p.name}`,
                 fixed: {},
                 alias: {},
@@ -122,7 +122,7 @@ export default definePlugin(
     {
         name: "mc_host",
         version: "0.1.0",
-        description: "把萌尘(mcif)插件DLL接入VanBot：DLL跑在独立进程，插件只做事件翻译与发送回灌",
+        description: "把萌尘(mc)插件DLL接入VanBot：DLL跑在独立进程，插件只做事件翻译与发送回灌",
         requiresCapabilities: ["text"],
         permissions: ["user"],
     },
@@ -138,7 +138,7 @@ export default definePlugin(
 
         async function startHost(entry, selfId, multi) {
             const t = tag(entry, multi);
-            const h = new McifHost({
+            const h = new McHost({
                 botId: entry.botId,
                 qq: entry.qq,
                 selfId,
@@ -147,30 +147,30 @@ export default definePlugin(
                 runtimeRoot: entry.runtimeRoot,
                 runtimeDir: entry.runtimeDir,
                 fixed: entry.fixed,
-                onLog: (m) => console.log(`[mcif:${t}] ${m}`),
+                onLog: (m) => console.log(`[mc:${t}] ${m}`),
                 onSend: async ({ scene, number, text }) => {
                     try {
                         const bot = bots.get(entry.botId);
-                        if (!bot) return console.warn(`[mcif:${t}] 还没有事件，无法确定要发往哪个 bot`);
+                        if (!bot) return console.warn(`[mc:${t}] 还没有事件，无法确定要发往哪个 bot`);
 
                         let target = h.idmap.toTarget(number, scene);
                         const alias = entry.alias?.[String(number)];
                         if (!target && alias) target = alias.groupId ? { groupId: alias.groupId } : { userId: alias.userId };
                         if (!target) {
-                            console.warn(`[mcif:${t}] 插件要发往未知号码 ${number}，已丢弃（可在配置的 alias 里指定落点）`);
+                            console.warn(`[mc:${t}] 插件要发往未知号码 ${number}，已丢弃（可在配置的 alias 里指定落点）`);
                             return;
                         }
 
                         const key = target.groupId ? `g:${target.groupId}` : `u:${target.userId}`;
                         await bot.sendMsg(target, textToSegments(text, h.idmap), { capabilities: caps.get(key) });
                     } catch (e) {
-                        console.error(`[mcif:${t}] 发送失败:`, e?.message ?? e);
+                        console.error(`[mc:${t}] 发送失败:`, e?.message ?? e);
                     }
                 },
             });
             await h.start();
             console.log(
-                `[mcif:${t}] 插件已就绪: ${h.plugin?.name ?? "?"} ｜机器人号 ${h.aiqq}` +
+                `[mc:${t}] 插件已就绪: ${h.plugin?.name ?? "?"} ｜机器人号 ${h.aiqq}` +
                     (h.pluginOwnerNumber ? ` ｜插件主人号 ${h.pluginOwnerNumber}` : " ｜插件未配主人"),
             );
             hosts.set(entry.key, h);
@@ -185,7 +185,7 @@ export default definePlugin(
                 const g = h.idmap.toNumber("group", event.groupId);
                 const u = h.idmap.toNumber("private", event.userId);
                 console.log(
-                    `[mcif:${t}] 收到群消息 群号 ${logNumber(h.idmap, "group", event.groupId)}` +
+                    `[mc:${t}] 收到群消息 群号 ${logNumber(h.idmap, "group", event.groupId)}` +
                         `｜发送人号码 ${logNumber(h.idmap, "private", event.userId)}：${clipLogText(text) || "[非文本]"}`,
                 );
                 await h.push("group", {
@@ -199,7 +199,7 @@ export default definePlugin(
             } else {
                 const u = h.idmap.toNumber("private", event.userId);
                 console.log(
-                    `[mcif:${t}] 收到私聊 发送人号码 ${logNumber(h.idmap, "private", event.userId)}：${clipLogText(text) || "[非文本]"}`,
+                    `[mc:${t}] 收到私聊 发送人号码 ${logNumber(h.idmap, "private", event.userId)}：${clipLogText(text) || "[非文本]"}`,
                 );
                 await h.push("private", {
                     user: u,
@@ -231,10 +231,10 @@ export default definePlugin(
                         hosts.delete(key);
                         try {
                             await h.stop();
-                            console.log(`[mcif:${key}] 插件已停用，宿主已关闭`);
+                            console.log(`[mc:${key}] 插件已停用，宿主已关闭`);
                         }
                         catch (e) {
-                            console.error(`[mcif:${key}] 停用宿主失败:`, e?.message ?? e);
+                            console.error(`[mc:${key}] 停用宿主失败:`, e?.message ?? e);
                         }
                     }
                 }
@@ -260,7 +260,7 @@ export default definePlugin(
                     try {
                         await pushTo(h, entry, event, multi);
                     } catch (e) {
-                        console.error(`[mcif:${tag(entry, multi)}] 转发失败:`, e?.message ?? e);
+                        console.error(`[mc:${tag(entry, multi)}] 转发失败:`, e?.message ?? e);
                     }
                 }
             },

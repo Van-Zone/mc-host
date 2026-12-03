@@ -18,13 +18,13 @@ C# / .NET Framework 4 编出来的 32 位单文件程序，不依赖任何机器
 ```
 src/LiveHost.cs      宿主主程序：加载 DLL、把 stdcall 函数表交给插件、双向事件分发
 src/ApiTable.g.cs    插件 API 表：20 个委托签名与表项装配
-src/mcifClient.js    宿主客户端：起进程、逐行 JSON、号码映射、消息段转换（协议以此为准）
+src/mcClient.js    宿主客户端：起进程、逐行 JSON、号码映射、消息段转换（协议以此为准）
 plugin/mc_host.js    可选的桥插件：把它接到 VanBot.Core 用；不用 Core 直接删
 selftest.mjs         不启任何框架的链路自测
 build.ps1            编译出 build/LiveHost.exe
 ```
 
-`src/mcifClient.js` 是这套 stdio 协议的参考实现。要接到别的框架上，照它的读写顺序抄一遍即可，宿主不用改。
+`src/mcClient.js` 是这套 stdio 协议的参考实现。要接到别的框架上，照它的读写顺序抄一遍即可，宿主不用改。
 
 ## 已实现的 API
 
@@ -52,13 +52,13 @@ node selftest.mjs
 
 ## 接到 VanBot.Core（可选）
 
-`plugin/mc_host.js` 是把宿主接进框架的桥，连同 `src/mcifClient.js` 一起放进去：
+`plugin/mc_host.js` 是把宿主接进框架的桥，连同 `src/mcClient.js` 一起放进去：
 
 ```
 app/bridge/mc/LiveHost.exe     build 出来的宿主
 app/plugin/mc/*.dll            萌尘插件（自备）
 app/plugin/ts/mc_host.js       桥插件
-app/plugin/ts/mc_host/         mcifClient.js
+app/plugin/ts/mc_host/         mcClient.js
 ```
 
 每个 DLL 在 `config.json` 的 `plugins` 里各有一格开关，和 ts 插件一样独立；没有开关条目的默认启用，`mc_host` 自己关掉则整体不挂载。单独开某个插件的设置：`LiveHost.exe --plugin <dll> --qq <号> --setting`，只走 `Init` 和插件自己的 `Setting` 导出，不 `Enable`。
