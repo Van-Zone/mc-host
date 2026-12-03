@@ -1,6 +1,6 @@
-# mcif-host
+# mc-host
 
-萌尘（mcif）DLL 插件的独立宿主。给一个插件 DLL，它把机器人事件灌进去、把插件调用的 API 回吐成 JSON 行。
+萌尘（mc）DLL 插件的独立宿主。给一个插件 DLL，它把机器人事件灌进去、把插件调用的 API 回吐成 JSON 行。
 
 C# / .NET Framework 4 编出来的 32 位单文件程序，不依赖任何机器人框架：任何能起子进程、能读写管道的东西都能接它。
 
@@ -64,6 +64,11 @@ app/plugin/ts/mc_host/         mcifClient.js
 每个 DLL 在 `config.json` 的 `plugins` 里各有一格开关，和 ts 插件一样独立；没有开关条目的默认启用，`mc_host` 自己关掉则整体不挂载。单独开某个插件的设置：`LiveHost.exe --plugin <dll> --qq <号> --setting`，只走 `Init` 和插件自己的 `Setting` 导出，不 `Enable`。
 
 不用 VanBot.Core 的话这一节整段忽略，`plugin/` 可以删。
+
+## 参考
+
+- [wpyok168/MengCRobot](https://github.com/wpyok168/MengCRobot) — 萌尘框架的 C# SDK 与宿主示例。插件要实现的接口在 `MC_SDK/Interface`，回调怎么注册看 `MengCRobot/RegisterCore.cs`，`AppInfo` 里是插件说明的写法。这份 SDK 是公开的，本仓库的 API 表就是对着它和真实插件的导入签名补出来的。镜像：`https://gitee.com/wpyok500/MengCRobot`。
+- 萌尘主程序本身闭源，不在本仓库内，也不分发。
 
 ## 范围
 
